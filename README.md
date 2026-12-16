@@ -27,7 +27,7 @@ docker exec nextcloud-app nvidia-smi
 ---
 
 ## Versions & Stack Details
-- **Nextcloud**: `35.0.2 FPM` — the stock image by default, or the bundled Dockerfile with a hybrid CUDA 11.8 / 12.6 setup when GPU support is enabled. Either way the base carries PHP 8.5 on Debian trixie; the 33.x line carried PHP 8.4 on the same OS.
+- **Nextcloud**: `35.0.4 FPM` — the stock image by default, or the bundled Dockerfile with a hybrid CUDA 11.8 / 12.6 setup when GPU support is enabled. Either way the base carries PHP 8.5 on Debian trixie; the 33.x line carried PHP 8.4 on the same OS.
 - **MariaDB**: `10.6` (Stable release optimized with custom InnoDB parameters)
 - **Redis**: `7-alpine` (Configured with append-only mode for persistence)
 - **Collabora Online**: `collabora/code` (Latest Stable with SSL disabled internally for proxying)
@@ -120,7 +120,7 @@ docker compose up -d
 
 ## Upgrading to a New Major Version
 
-Notes from moving this stack 33.0.5 → 34.0.3 and 34.0.4 → 35.0.1 (then 35.0.2). The core upgrade itself is handled by the image entrypoint; almost all of the work is around it.
+Notes from moving this stack 33.0.5 → 34.0.3 and 34.0.4 → 35.0.1 (then 35.0.2 and 35.0.4). The core upgrade itself is handled by the image entrypoint; almost all of the work is around it.
 
 ### One major version per rebuild, but the patch level does not matter
 
@@ -149,7 +149,7 @@ Do not read `releases[0]` as the latest stable release. For 35 the first Memorie
 
 ### Patch upgrades are much cheaper
 
-Within one major (34.0.3 → 34.0.4, 35.0.1 → 35.0.2) Recognize and Richdocuments do not move, so the models stay in place and the MoviNet patch stays applied. The cost is the image rebuild plus the backup. Run `occ app:list` before and after to see which apps the entrypoint moved.
+Within one major (34.0.3 → 34.0.4, 35.0.1 → 35.0.2, 35.0.2 → 35.0.4) Recognize and Richdocuments do not move, so the models stay in place and the MoviNet patch stays applied. The cost is the image rebuild plus the backup. Run `occ app:list` before and after to see which apps the entrypoint moved.
 
 ### Updating App Store apps without a server upgrade
 
@@ -262,7 +262,7 @@ A worker sat around 120 MB RSS here, so 32 workers is roughly 4 GB at full load 
 ```bash
 docker run --rm --entrypoint php-fpm \
   -v "$PWD/zz-pm.conf:/usr/local/etc/php-fpm.d/zz-pm.conf:ro" \
-  nextcloud:35.0.2-fpm -tt 2>&1 | grep max_children
+  nextcloud:35.0.4-fpm -tt 2>&1 | grep max_children
 ```
 
 Without the file this prints `5`, with it `32`. Apply it with `docker compose up -d nextcloud`. Right after the change the pool grew straight to 13 workers, so demand had been above five all along.
