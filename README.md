@@ -303,6 +303,7 @@ The other findings can stay as they are. `memories_parent_mimetype` and `memorie
 
 - **502 Bad Gateway while editing documents**: The Nginx configuration in this repository dynamically resolves the Collabora container IP to prevent caching issues. If you still encounter this error, verify that the `nextcloud-collabora` container is fully mapped to the correct network.
 - **504 Gateway Timeout under sync load**: Check `docker logs nextcloud-app 2>&1 | grep max_children`. If the pool keeps hitting its limit, raise `pm.max_children` in `zz-pm.conf`. The `PHP_PM_*` environment variables have no effect on the stock image.
+- **`parse_str(): Input variables exceeded 1000` warnings during rclone uploads**: rclone sends every chunk of a chunked upload as `application/x-www-form-urlencoded`, and Nextcloud tries to parse the binary chunk as a form. The bundled `nginx.conf` passes PUTs to `/remote.php/dav/uploads/` on to PHP as `application/octet-stream`. Raising `max_input_vars` would only hide the warning, and PHP would still parse the chunk.
 - **SSL Certificate issues (Reverse Proxy)**: Check the Let's Encrypt companion container logs (`docker logs nextcloud-letsencrypt-companion` or similar) to ensure your DuckDNS domain is resolving to the correct IP address.
 
 ---
