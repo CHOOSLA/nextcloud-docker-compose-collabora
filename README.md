@@ -151,6 +151,34 @@ Do not read `releases[0]` as the latest stable release. For 35 the first Memorie
 
 Within one major (34.0.3 → 34.0.4, 35.0.1 → 35.0.2) Recognize and Richdocuments do not move, so the models stay in place and the MoviNet patch stays applied. The cost is the image rebuild plus the backup. Run `occ app:list` before and after to see which apps the entrypoint moved.
 
+### Updating App Store apps without a server upgrade
+
+Apps release far more often than the server. Notes from moving Memories 10.2 → 11.1.5, Recognize 13.1 → 13.2.1, Richdocuments 12.0.1 → 12.0.3, notify_push 1.4.2 → 1.5.1 and Drawio 4.3.9 → 4.3.11 while the server stayed on 35.0.2.
+
+Check what is pending and whether it fits the running server first:
+
+```bash
+docker exec -u 33 nextcloud-app php occ app:update --showonly
+curl -s https://apps.nextcloud.com/api/v1/platform/35.0.2/apps.json \
+  | jq -r '.[] | select(.id=="memories") | .releases[] | "\(.version) \(.platformVersionSpec) \(.phpVersionSpec)"'
+```
+
+Back up the database and `custom_apps` as for a server upgrade. No image rebuild is involved.
+
+**`occ app:update --all` can die halfway through.** The Memories 11 repair step failed with `Call to undefined method OCA\Memories\Service\BinExt::detectVips()`. The occ process had loaded the old `BinExt` class at boot and then ran the new repair code against it. The app files were already replaced, but the recorded version was still the old one, so the instance reported `needsDbUpgrade: true` and showed the "update required" page to users. Running a fresh process finishes the job, and it also updates the apps that were still waiting:
+
+```bash
+docker exec -u 33 nextcloud-app php occ upgrade
+```
+
+When an update includes a major version of an app, update that app on its own, and run `occ upgrade` immediately if it fails.
+
+After the apps move:
+
+- **Recognize** wipes `custom_apps/recognize/models` on every app update, including minor ones. Re-download the models and re-run `./scripts/patch_movinet_xla.sh`. Before the script redeploys the NVDEC copy of `MovinetModel.js`, compare the new stock file with the stock copy it saved last time. For 13.2.1 the file was unchanged.
+- **notify_push** is not part of these stacks. If you run it as its own container, that container starts the binary straight from the app directory and keeps the old one until it restarts. Restart it, then confirm that `occ notify_push:self-test` passes, including the version check.
+- **Memories 11** on MySQL/MariaDB requires `occ memories:places-setup --force` after the update. It took about two minutes for roughly 12k photos. Its repair step sets `memories.vips.path` and the bundled exiftool path on its own. The missing execute bit on the bundled `eperl-*` exiftool is the same false alarm as go-vod's (see below), because Memories runs a chmodded temp copy.
+
 ### Disk space decides the order of operations
 
 The custom GPU image is roughly 8.9 GB, most of it CUDA 11.8 + 12.6 + cuDNN. Building a new one while the old one is still present needs that much free space twice over, and the "reclaimable" figure from `docker system df` is misleading: the Nextcloud and cron images share a base, which the report counts twice.
